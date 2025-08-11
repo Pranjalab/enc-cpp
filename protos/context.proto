@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+message ContextProto {
+    string vault_master = 1;
+    string run_master = 2;
+    string setup_time = 3;
+    string username = 4;
+    string master_session = 5;
+    string context = 6;
+}

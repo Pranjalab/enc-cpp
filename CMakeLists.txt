@@ -1,54 +1,68 @@
-cmake_minimum_required(VERSION 3.16)
-project(cpp_template_project LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.10)
 
+# Set project name and version
+project(enc-cli CXX)
+
+# Set C++ standard to 17 (required for std::filesystem)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(BUILD_SHARED_LIBS "Build shared libraries" OFF)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GLIB REQUIRED glib-2.0)
+pkg_check_modules(LIBSECRET REQUIRED libsecret-1)
 
-# ---- gflags via FetchContent ----
-include(FetchContent)
-FetchContent_Declare(
-  gflags
-  GIT_REPOSITORY https://github.com/gflags/gflags.git
-  GIT_TAG        v2.2.2
-)
-FetchContent_MakeAvailable(gflags)
-
-# ---- Logger lib ----
-add_library(logger
-    src/utils/logger.cc
-)
-target_include_directories(logger PUBLIC include)
-
-# ---- Process lib ----
-add_library(process
-    src/process.cc
-)
-target_include_directories(process PUBLIC include)
-
-# ---- Main exe ----
-add_executable(main
-    main.cc
-)
-target_link_libraries(main PRIVATE process logger gflags)
-
-# Output directory
-set_target_properties(main PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
+# Add include directories
+include_directories(
+    include
+    ${LIBSECRET_INCLUDE_DIRS}
+    ${GLIB_INCLUDE_DIRS}
+    ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-# Optional install
-install(TARGETS main process logger)
-install(DIRECTORY include/ DESTINATION include)
+link_directories(${GLIB_LIBRARY_DIRS} ${LIBSECRET_LIBRARY_DIRS})
 
-# ---- CPack configuration ----
-include(CPack)
+# Add source files
+set(SOURCES
+    src/enc.cc
+    src/session.cc
+    src/secret_manager.cc
+)
 
-set(CPACK_GENERATOR "TGZ")
-set(CPACK_PACKAGE_NAME ${PROJECT_NAME})
-set(CPACK_PACKAGE_VERSION "1.0.0")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A C++ template project")
-set(CPACK_PACKAGE_VENDOR "Gemini")
-set(CPACK_PACKAGE_FILE_NAME "${PROJECT_NAME}-${CPACK_PACKAGE_VERSION}-${CMAKE_SYSTEM_NAME}")
-set(CPACK_SET_DESTDIR ON)
+# Find Protobuf and gflags
+find_package(Protobuf REQUIRED)
+find_package(gflags REQUIRED)
+
+protobuf_generate_cpp(PROTO_SRCS PROTO_HDRS protos/session.proto protos/context.proto)
+
+# Add executable
+add_executable(enc main.cc ${SOURCES} ${PROTO_SRCS} ${PROTO_HDRS} src/context.cc)
+
+# Link libraries including filesystem explicitly for GCC
+if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_link_libraries(enc
+        PRIVATE
+        protobuf::libprotobuf
+        gflags
+        ${PROTOBUF_LIBRARIES}
+        stdc++fs
+        uuid
+        ${LIBSECRET_LIBRARIES}
+        ${GLIB_LIBRARIES}
+    )
+else()
+    target_link_libraries(enc
+        PRIVATE
+        protobuf::libprotobuf
+        gflags
+        ${PROTOBUF_LIBRARIES}
+        uuid
+        ${GLIB_LIBRARIES}
+    )
+endif()
+
+# Enable testing
+enable_testing()
+
+# Add a test
+add_test(NAME RunPythonTests
+    COMMAND ${PYTHON_EXECUTABLE} -m unittest discover -s ${CMAKE_SOURCE_DIR}/tests)

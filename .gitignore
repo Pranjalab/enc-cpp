@@ -1,12 +1,12 @@
-# Build output
+*.o
+*.a
+*.so
+.DS_Store
+
+# Build directory
 build/
 
-# Logs
-logs/
+# Test executable
+/tests/test_runner
 
-# Profiler output
-*.out*
-
-# Release artifacts
-release/
-
+*__pycache__/*

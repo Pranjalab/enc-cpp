@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+message SessionProto {
+  string session_id = 1;
+  map<string, string> project_dict = 2;
+  string session_name = 3;
+  int64 login_time = 4;
+  bool logged_in = 5;
+  string current_project = 6;
+}

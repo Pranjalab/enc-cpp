@@ -8,6 +8,7 @@
 #include <ctime>
 #include <fstream>
 #include <sstream>
+#include <iomanip>
 #include <unistd.h>
 #include <pwd.h>
 
@@ -78,6 +79,7 @@ bool Context::setup() {
             proto.SerializeToString(&serialized);
             out.write(serialized.data(), serialized.size());
             out.close();
+            data_ = proto;
         } else {
             std::cerr << "❌ Failed to write context.bin\n";
             return false;
@@ -86,6 +88,23 @@ bool Context::setup() {
     } catch (const std::exception& ex) {
         std::cerr << "❌ Setup failed: " << ex.what() << "\n";
         return false;
+    }
+
+    // Populate cached members from parsed proto
+    vault_master_path_ = data_.vault_master();
+    run_master_path_   = data_.run_master();
+    setup_user_        = data_.username();
+    master_session_    = data_.master_session();
+
+    // Parse setup_time (stored as "%Y-%m-%d %H:%M:%S") back to time_t if available
+    const std::string &ts = data_.setup_time();
+    if (!ts.empty()) {
+        std::tm tm{};
+        std::istringstream ss(ts);
+        ss >> std::get_time(&tm, "%Y-%m-%d %H:%M:%S");
+        if (!ss.fail()) {
+            setup_time_ = std::mktime(&tm);
+        }
     }
 
     return true;

@@ -1,13 +1,16 @@
 #include "session.h"
 #include <fstream>
 #include <ctime>
+#include <filesystem>
 #include <uuid/uuid.h>
 #include <google/protobuf/util/time_util.h>
 #include "session.pb.h"
 
+namespace fs = std::filesystem;
+
 Session::Session() : active(false), loginTime(0) {}
 
-void Session::createNew(const std::string& sessionName) {
+std::string Session::createNew(const std::string& sessionName, const std::string& runMasterPath) {
     uuid_t uuid;
     char uuid_str[37];
     uuid_generate(uuid);
@@ -17,6 +20,17 @@ void Session::createNew(const std::string& sessionName) {
     this->sessionName = sessionName;
     loginTime = std::time(nullptr);
     active = true;
+
+    // Ensure the session directory exists under the provided runMaster path
+    const std::string sessionDir = runMasterPath + "/session";
+    fs::create_directories(sessionDir);
+
+    // Compose session file path and persist the current session state
+    const std::string sessionFile = sessionDir + "/session_" + std::to_string(loginTime) + ".bin";
+    if (!save(sessionFile)) {
+        return std::string();
+    }
+    return sessionFile;
 }
 
 bool Session::save(const std::string& filePath) {

@@ -39,6 +39,8 @@ bool Enc::setup() {
     try {
         std::cout << "🔒 Initializing ENC vault using gocryptfs..." << std::endl;
 
+        std::cout << "📁 Vault master path: " << vaultMaster << std::endl;
+
         // 2) Initialize the encrypted vault directory (forward mode)
         if (!run_gocryptfs(std::string("-init \"") + vaultMaster + "\"")) {
             throw std::runtime_error("gocryptfs init failed");
@@ -91,51 +93,52 @@ bool Enc::setup() {
 bool Enc::login() {
     Context ctx;
 
-    // Step 1: Check if master is already mounted
+    // 1) Check master mount point availability
     if (!ctx.check_master_dir()) {
-        std::cout << "⚠️  Master mounting point is not available.\n";
+        std::cout << "⚠️  Master mount point is not available. Run 'enc setup' first.\n";
         return false;
     }
 
-    // Step 2: Check if context file exists
+    // 2) Ensure context.bin exists
     if (!ctx.check_context_file()) {
         std::cerr << "❌ Context file not found. Please run 'enc setup' first.\n";
         return false;
     }
 
-    // Step 3: Load context file
+    // 3) Load context file
     if (!ctx.load_from_file()) {
         std::cerr << "❌ Failed to load context file.\n";
         return false;
     }
 
-    // Step 4: Check if master session is already active
+    // 4) If master_session already present, inform the user and exit
     if (!ctx.get_master_session().empty()) {
-        std::cout << "⚠️  Master is already logged in with session: " << ctx.get_master_session() << "\n";
+        std::cout << "⚠️  Master session is already running: " << ctx.get_master_session() << "\n";
         return false;
     }
 
-    // Step 5: Mount the master vault
+    // 5) Get master vault & run paths and mount
     std::string vaultMaster, runMaster;
     ctx.getMasterPaths(vaultMaster, runMaster);
+    if (vaultMaster.empty() || runMaster.empty()) {
+        std::cerr << "❌ Context missing master paths. Please re-run 'enc setup'.\n";
+        return false;
+    }
+
     if (!run_gocryptfs("\"" + vaultMaster + "\" \"" + runMaster + "\"")) {
         std::cerr << "❌ Failed to mount master vault.\n";
         return false;
     }
 
-    // Step 6: Create session
-    session_.createNew("MasterSession");
-
-    // Step 7: Save session file
-    std::string sessionDir = runMaster + "/session";
-    fs::create_directories(sessionDir);
-    std::string sessionFile = sessionDir + "/session_" + std::to_string(std::time(nullptr)) + ".bin";
-    if (!session_.save(sessionFile)) {
-        std::cerr << "❌ Failed to save session file.\n";
+    // 6) Create a master session and persist it under runMaster/session; get path back
+    std::string sessionFile = session_.createNew("MasterSession", runMaster);
+    session_.setIsLoggedIn(true);
+    if (sessionFile.empty()) {
+        std::cerr << "❌ Failed to create or save session file.\n";
         return false;
     }
 
-    // Step 8: Update context with session path and persist it
+    // 7) Update context with the session file path and persist
     ctx.set_session_path(sessionFile);
     ctx.set_current_context("master");
     if (!ctx.save_to_file()) {
@@ -143,7 +146,7 @@ bool Enc::login() {
         return false;
     }
 
-    std::cout << "🔓 Master login successful!\n";
+    std::cout << "🔓 Master login successful. Session: " << "\n";
     return true;
 }
 

@@ -18,13 +18,12 @@ public:
     bool setup();
     bool is_logged_in() const;
     std::string current_project() const;
-    Session session_;
 
 private:
+    Session session_;
     void save_session();
     void load_session();
     void clear_session();
-  
     std::string session_file_ = ".temp/session.dat";
 
     bool run_gocryptfs(const std::string& args);

@@ -6,7 +6,7 @@
 class Session {
 public:
     Session();
-    void createNew(const std::string& sessionName);
+    std::string createNew(const std::string& sessionName, const std::string& runMasterPath);
     bool save(const std::string& filePath);
     bool load(const std::string& filePath);
     void end();
